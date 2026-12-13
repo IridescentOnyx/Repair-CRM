@@ -1,5 +1,10 @@
 -- Repair Project CRM database setup
-use csc380_f26_ccarden3;
+--
+-- Runs against whichever database you pick on the command line, e.g.:
+--   mysql -u repair_crm -p repair_crm < database/setup.sql
+--
+-- WARNING: this drops and recreates every table, so all existing data is lost.
+-- Only run it on a new or throwaway database.
 
 DROP TABLE IF EXISTS part, repair_photo, note, edit_history, repair_order, device, customer, technician;
 -- Create tables for the Repair Project CRM
@@ -107,7 +112,7 @@ VALUES ('Handheld', 'Nintendo', 'Game Boy Color', 'CGB-001', 'C12345678', 'NTSC-
         'Battery cover', 'Battery corrosion, scratched screen lens');
  
 INSERT INTO repair_order (customer_id, device_id, technician_id, status, customer_comments, link_token, expected_done)
-VALUES (1, 1, 1, 'Received', 'Turns on but no sound', SHA2(UUID(), 256), '2026-11-15');
+VALUES (1, 1, 1, 'Received', 'Turns on but no sound', SHA2(UUID(), 256), CURDATE() + INTERVAL 7 DAY);
  
 INSERT INTO edit_history (repair_id, change_type, details) VALUES (1, 'Status', 'Created as Received');
 INSERT INTO note (repair_id, body) VALUES (1, 'Unit received, starting assessment');
