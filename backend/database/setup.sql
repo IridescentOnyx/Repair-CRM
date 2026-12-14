@@ -4,9 +4,10 @@
 --   mysql -u repair_crm -p repair_crm < database/setup.sql
 --
 -- WARNING: this drops and recreates every table, so all existing data is lost.
--- Only run it on a new or throwaway database.
+-- Only run it on a new or throwaway database. Afterwards, run `npm run migrate`
+-- to apply the changes in database/migrations/.
 
-DROP TABLE IF EXISTS part, repair_photo, note, edit_history, repair_order, device, customer, technician;
+DROP TABLE IF EXISTS part, repair_photo, note, edit_history, repair_order, device, customer, technician, schema_migrations;
 -- Create tables for the Repair Project CRM
 
 CREATE TABLE technician (

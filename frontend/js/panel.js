@@ -5,6 +5,7 @@ import {
   STATUSES, PART_STATUSES, el, icon, badge, toast, confirmDialog, copyText,
   formatDate, formatDay, formatDateTime,
 } from './ui.js';
+import { config } from './config.js';
 
 const panel = document.getElementById('panel');
 const viewer = document.getElementById('photo-viewer');
@@ -79,8 +80,9 @@ async function save(change, { success = 'Saved', after } = {}) {
   const repair = state.repair;
   const result = await exclusive(async () => {
     let saved = false;
+    let value;
     try {
-      await change(repair);
+      value = await change(repair);
       saved = true;
       if (after) await after(repair);
       const history = await api.get(`/repairs/${repair.repair_id}/history`);
@@ -89,7 +91,7 @@ async function save(change, { success = 'Saved', after } = {}) {
         renderTabs();
         if (state.tab === 'History') renderBody();
       }
-      toast(success, 'success');
+      toast(typeof success === 'function' ? success(value) : success, 'success');
     } catch (error) {
       toast(saved ? `Saved, but the details couldn't refresh. Reopen the repair. (${error.message})` : error.message, 'error');
     }
@@ -203,6 +205,7 @@ function overviewTab() {
         el('a', { class: 'btn btn-icon', href: link, target: '_blank', rel: 'noopener', title: 'Open tracking page', 'aria-label': 'Open tracking page' }, icon('external')),
       ),
     ),
+    emailSection(repair),
     section('Dates', null, details([
       ['Received', formatDateTime(repair.date_created)],
       ['Expected done', formatDay(repair.expected_done)],
@@ -215,6 +218,30 @@ function overviewTab() {
       ),
     ),
   ];
+}
+
+// Automatic status emails and a way to resend the tracking link.
+function emailSection(repair) {
+  const enabled = config.emailEnabled;
+  const toggle = el('input', { type: 'checkbox', checked: repair.notify_customer, disabled: !enabled });
+  toggle.addEventListener('change', async () => {
+    const next = toggle.checked;
+    const saved = await save(async current => {
+      await api.patch(`/repairs/${current.repair_id}/notify`, { notify_customer: next });
+      current.notify_customer = next;
+    }, { success: next ? 'Status emails turned on' : 'Status emails turned off' });
+    if (!saved) toggle.checked = !next; // Put it back if the change didn't save.
+  });
+  return section('Customer emails',
+    el('button', {
+      type: 'button', class: 'btn btn-sm', disabled: !enabled,
+      onclick: () => save(current => api.post(`/repairs/${current.repair_id}/notify`, { type: 'link' }), {
+        success: result => `Tracking link emailed to ${result.email.to}`,
+      }),
+    }, icon('mail'), 'Send tracking link'),
+    el('label', { class: 'checkbox' }, toggle, `Email ${repair.email || 'the customer'} when the status changes`),
+    enabled ? null : el('p', { class: 'muted' }, 'Email isn’t set up on the server yet, so nothing will be sent. See “Email setup” in the README.'),
+  );
 }
 
 function editForm(repair) {
@@ -331,6 +358,12 @@ function workTab() {
       el('div', { class: 'note-meta' },
         el('span', { class: `badge no-dot ${note.is_public ? 'badge-public' : 'badge-private'}` }, note.is_public ? 'Visible to customer' : 'Internal'),
         el('span', { title: note.updated_at ? `Edited ${formatDateTime(note.updated_at)}` : null }, formatDateTime(note.created_at), note.updated_at ? ' · edited' : ''),
+        note.is_public && config.emailEnabled ? el('button', {
+          type: 'button', class: 'btn btn-ghost btn-sm', title: 'Email this update to the customer',
+          onclick: () => save(repair => api.post(`/repairs/${repair.repair_id}/notify`, { type: 'note', note_id: note.note_id }), {
+            success: result => `Update emailed to ${result.email.to}`,
+          }),
+        }, 'Email') : null,
         el('button', { type: 'button', class: 'btn btn-ghost btn-sm', onclick: edit }, 'Edit'),
       ),
       el('p', { class: 'note-body' }, note.body),
@@ -363,10 +396,19 @@ function workTab() {
 
   const newNote = el('textarea', { class: 'textarea', 'aria-label': 'New note', placeholder: 'Add an update…' });
   const newVisible = el('input', { type: 'checkbox', checked: true });
+  const newEmail = el('input', { type: 'checkbox', disabled: !config.emailEnabled });
+  // Only notes the customer can see may be emailed.
+  newVisible.addEventListener('change', () => {
+    newEmail.disabled = !newVisible.checked || !config.emailEnabled;
+    if (newEmail.disabled) newEmail.checked = false;
+  });
   const noteForm = el('form', { class: 'note-form' },
     newNote,
     el('div', { class: 'note-form-actions' },
-      el('label', { class: 'checkbox' }, newVisible, 'Visible to customer'),
+      el('div', { class: 'note-options' },
+        el('label', { class: 'checkbox' }, newVisible, 'Visible to customer'),
+        el('label', { class: 'checkbox', title: config.emailEnabled ? null : 'Email isn’t set up on the server' }, newEmail, 'Also email it'),
+      ),
       el('button', { type: 'submit', class: 'btn btn-primary btn-sm' }, 'Add note'),
     ),
   );
@@ -374,10 +416,24 @@ function workTab() {
     event.preventDefault();
     const text = newNote.value.trim();
     if (!text) return toast('Write a note first.', 'error');
-    const saved = await save(repair => api.post(`/repairs/${repair.repair_id}/notes`, { body: text, is_public: newVisible.checked }), {
-      success: 'Note added', after: refreshNotes,
+    const emailIt = newVisible.checked && newEmail.checked;
+    let emailError = null;
+    const saved = await save(async repair => {
+      const note = await api.post(`/repairs/${repair.repair_id}/notes`, { body: text, is_public: newVisible.checked });
+      if (!emailIt) return null;
+      // The note is saved either way; an email problem is reported separately.
+      try {
+        return await api.post(`/repairs/${repair.repair_id}/notify`, { type: 'note', note_id: note.note_id });
+      } catch (error) {
+        emailError = error.message;
+        return null;
+      }
+    }, {
+      success: result => (result?.email?.sent ? `Note added · Emailed ${result.email.to}` : 'Note added'),
+      after: refreshNotes,
     });
-    if (saved) { newNote.value = ''; newVisible.checked = true; }
+    if (emailError) toast(`The note was saved, but the email didn't send: ${emailError}`, 'error');
+    if (saved) { newNote.value = ''; newVisible.checked = true; newEmail.checked = false; newEmail.disabled = !config.emailEnabled; }
   });
 
   renderNotes();

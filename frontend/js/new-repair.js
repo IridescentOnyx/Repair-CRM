@@ -2,12 +2,16 @@
 import { api } from './api.js';
 import { exclusive } from './lock.js';
 import { DEVICE_TYPES, toast } from './ui.js';
+import { config, emailSummary } from './config.js';
 
 const dialog = document.getElementById('new-repair-dialog');
 const form = document.getElementById('new-repair-form');
 
 export function initNewRepair({ onCreated }) {
   document.getElementById('new-repair-button').addEventListener('click', () => {
+    // The email option only works when the server can send email.
+    form.elements.notify.disabled = !config.emailEnabled;
+    form.elements.notify.checked = config.emailEnabled;
     dialog.showModal();
     form.elements.name.focus();
   });
@@ -43,6 +47,7 @@ export function initNewRepair({ onCreated }) {
             region: null, color_edition: null, accessories_in: null, condition: null,
           },
           customer_comments: optional('customer_comments'),
+          notify: config.emailEnabled && form.elements.notify.checked,
         });
       } catch (error) {
         toast(error.message, 'error');
@@ -54,7 +59,11 @@ export function initNewRepair({ onCreated }) {
     if (!result) return;
     form.reset();
     dialog.close();
-    toast(`Repair #${result.repair_id} created`, 'success');
+    const emailed = emailSummary(result.email);
+    toast(`Repair #${result.repair_id} created${emailed ? ` · ${emailed}` : ''}`, 'success');
+    if (result.email && !result.email.sent && !result.email.skipped) {
+      toast(`The repair was saved, but the email didn't send: ${result.email.error}. Use "Send tracking link" to try again.`, 'error');
+    }
     onCreated(result.repair_id);
   });
 }

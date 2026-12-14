@@ -5,6 +5,7 @@ import { initBoard, setRepairs, setActive, getRepair } from './board.js';
 import { initPanel, openRepair, closePanel, refreshIfOpen } from './panel.js';
 import { initNewRepair } from './new-repair.js';
 import { hydrateIcons, toast } from './ui.js';
+import { loadConfig, emailSummary } from './config.js';
 
 const loginScreen = document.getElementById('login-screen');
 const loginForm = document.getElementById('login-form');
@@ -31,18 +32,21 @@ function open(id) {
 async function moveRepair(id, status) {
   const repair = getRepair(id);
   if (!repair) return;
-  const saved = await exclusive(async () => {
+  const result = await exclusive(async () => {
     try {
-      await api.patch(`/repairs/${id}/status`, { status });
-      return true;
+      return await api.patch(`/repairs/${id}/status`, { status });
     } catch (error) {
       toast(`Could not move repair #${id}. ${error.message}`, 'error');
-      return false;
+      return null;
     }
   });
-  if (saved === undefined) return toast('Wait for the current save to finish.', 'info');
-  if (!saved) return;
-  toast(`#${id} moved to ${status}`, 'success');
+  if (result === undefined) return toast('Wait for the current save to finish.', 'info');
+  if (!result) return;
+  const emailed = emailSummary(result.email);
+  toast(`#${id} moved to ${status}${emailed ? ` · ${emailed}` : ''}`, 'success');
+  if (result.email && !result.email.sent && !result.email.skipped) {
+    toast(`Status saved, but the email to ${result.email.to || 'the customer'} didn't send: ${result.email.error}`, 'error');
+  }
   await loadRepairs();
   await refreshIfOpen(id);
 }
@@ -77,6 +81,7 @@ loginForm.addEventListener('submit', async event => {
   try {
     await api.post('/auth/login', { password: password.value });
     password.value = '';
+    await loadConfig();
     showApp();
     await loadRepairs();
   } catch (error) {
@@ -103,6 +108,7 @@ document.getElementById('sign-out').addEventListener('click', async () => {
 // Reuse an existing session on refresh; otherwise wait for the password.
 api.get('/auth/session').then(async session => {
   if (session.authenticated && !signingIn) {
+    await loadConfig();
     showApp();
     await loadRepairs();
   } else {
