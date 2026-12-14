@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Repairs · Retro Byte Meister</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/styles.css" />
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body>
+    <!-- Sign in: shown until the server confirms a session. -->
+    <div class="login-screen" id="login-screen">
+      <div class="login-card surface">
+        <span class="brand">
+          <span class="brand-mark"><svg data-icon="wrench"></svg></span>
+          <span>Retro Byte Meister</span>
+        </span>
+        <h1>Technician sign in</h1>
+        <p>Enter the shop password to manage repairs.</p>
+        <form id="login-form">
+          <label class="field">
+            <span>Password</span>
+            <input class="input" id="login-password" type="password" autocomplete="current-password" required />
+          </label>
+          <p class="login-error" id="login-error" role="alert" hidden></p>
+          <button class="btn btn-primary" type="submit">Sign in</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="app" id="app" hidden>
+      <header class="topbar">
+        <a class="brand" href="/">
+          <span class="brand-mark"><svg data-icon="wrench"></svg></span>
+          <span class="brand-text">Retro Byte Meister <small>Repairs</small></span>
+        </a>
+        <form class="topbar-search" role="search" id="search-form">
+          <svg data-icon="search"></svg>
+          <label class="visually-hidden" for="search">Search repairs</label>
+          <input class="input" id="search" type="search" placeholder="Search by #, customer, device or status" autocomplete="off" />
+        </form>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" type="button" id="new-repair-button" aria-label="New repair">
+            <svg data-icon="plus"></svg><span class="btn-label">New repair</span>
+          </button>
+          <button class="btn btn-ghost btn-icon" type="button" id="sign-out" title="Sign out" aria-label="Sign out">
+            <svg data-icon="logout"></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="board" id="board" aria-label="Repairs by status"></main>
+    </div>
+
+    <aside class="panel" id="panel" aria-label="Repair details" hidden></aside>
+
+    <!-- New repair -->
+    <dialog id="new-repair-dialog" aria-labelledby="new-repair-title">
+      <form id="new-repair-form" novalidate>
+        <div class="dialog-header">
+          <div>
+            <h2 id="new-repair-title">New repair</h2>
+            <p>Log a device that has come in for repair.</p>
+          </div>
+          <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="Close"><svg data-icon="x"></svg></button>
+        </div>
+        <div class="dialog-body">
+          <div class="form-grid">
+            <p class="form-section-title">Customer</p>
+            <label class="field span-2">
+              <span class="required">Full name</span>
+              <input class="input" name="name" autocomplete="off" required maxlength="255" />
+            </label>
+            <label class="field">
+              <span class="required">Email</span>
+              <input class="input" name="email" type="email" autocomplete="off" required maxlength="255" />
+            </label>
+            <label class="field">
+              <span>Phone</span>
+              <input class="input" name="phone" type="tel" autocomplete="off" maxlength="20" />
+            </label>
+
+            <p class="form-section-title">Device</p>
+            <label class="field">
+              <span class="required">Device type</span>
+              <select class="select" name="type" required>
+                <option value="">Choose…</option>
+                <option>Handheld</option>
+                <option>Home Console</option>
+                <option>Controller</option>
+                <option>Accessory</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Brand</span>
+              <input class="input" name="brand" placeholder="Nintendo" maxlength="50" />
+            </label>
+            <label class="field">
+              <span>Model</span>
+              <input class="input" name="model" placeholder="Game Boy Color" maxlength="100" />
+            </label>
+            <label class="field">
+              <span>Model number</span>
+              <input class="input" name="model_number" placeholder="CGB-001" maxlength="50" />
+            </label>
+            <label class="field span-2">
+              <span>Serial number <span class="hint">· leave blank if worn off</span></span>
+              <input class="input" name="serial_number" maxlength="100" />
+            </label>
+            <label class="field span-2">
+              <span>Customer's description of the problem</span>
+              <textarea class="textarea" name="customer_comments" placeholder="Turns on but no sound"></textarea>
+            </label>
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <button class="btn" type="button" data-close>Cancel</button>
+          <button class="btn btn-primary" type="submit">Create repair</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Full-size photo -->
+    <dialog class="photo-viewer" id="photo-viewer" aria-label="Photo">
+      <div class="dialog-header">
+        <span id="photo-viewer-caption"></span>
+        <button class="btn btn-ghost btn-icon" type="button" data-close aria-label="Close"><svg data-icon="x"></svg></button>
+      </div>
+      <div class="dialog-body"><img id="photo-viewer-image" alt="" /></div>
+    </dialog>
+  </body>
+</html>

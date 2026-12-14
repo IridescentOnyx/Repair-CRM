@@ -19,16 +19,16 @@ app.use(express.json());
 const PORT = process.env.PORT || 4380;
 
 const BOARD_STATUSES =  ['Received', 'Under Review', 'Waiting for Parts', 'In Progress', 'Done', 'Shipped'];
-app.use(express.static(path.join(__dirname, '..', 'KEVIN_ui_final')));
+const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
+app.use(express.static(FRONTEND_DIR));
 
 const TRACK_TOKEN = /^[a-f0-9]{64}$/;
 const PHOTO_DIR = path.join(__dirname, 'uploads', 'repair-photos');
-const CUSTOMER_DIR = path.join(__dirname, '..', 'customer_ui_final');
 
 app.get('/repairs', async (req, res) => {
   try {
     const [rows] = await db.query(`
-      SELECT r.repair_id, c.name AS customer, d.model, r.status, r.date_created
+      SELECT r.repair_id, c.name AS customer, d.type, d.brand, d.model, r.status, r.date_created
       FROM repair_order r
       JOIN customer c ON r.customer_id = c.customer_id
       JOIN device d   ON r.device_id   = d.device_id
@@ -303,18 +303,14 @@ app.delete('/repairs/:id', async (req, res) => {
   }
 });
 
-app.use('/track/:token', (req, res, next) => {
-  if (!TRACK_TOKEN.test(req.params.token)) return next();
-  express.static(CUSTOMER_DIR, { index: false })(req, res, next);
-});
-
-app.use('/track', express.static(CUSTOMER_DIR, { index: false }));
-
+// The customer's page. Its CSS and JS load from absolute paths, so only the page itself is served here.
 app.get('/track/:token', (req, res) => {
   if (!TRACK_TOKEN.test(req.params.token)) {
     return res.status(404).send('Repair not found');
   }
-  res.sendFile('index.html', { root: CUSTOMER_DIR });
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.sendFile('track.html', { root: FRONTEND_DIR });
 });
 
 app.get('/track/:token/data', async (req, res) => {

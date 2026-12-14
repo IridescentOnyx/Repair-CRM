@@ -8,18 +8,22 @@ Started as a CSC 380 group project.
 
 ## How it works
 
-| Part | Folder | Served at |
-|------|--------|-----------|
+| Part | Location | Served at |
+|------|----------|-----------|
 | API server (Node + Express) | `backend/` | `http://localhost:4380` |
-| Technician dashboard | `KEVIN_ui_final/` | `/` (password-protected data) |
-| Customer tracking page | `customer_ui_final/` | `/track/<token>` |
+| Technician app | `frontend/index.html` | `/` (sign-in required) |
+| Customer tracking page | `frontend/track.html` | `/track/<token>` |
+| Policies, Terms, References | `frontend/pages/` | `/pages/*.html` |
 | MySQL database | `backend/database/setup.sql` | n/a |
 
-The backend serves both front ends, so there's only one thing to run.
+The backend serves the front end too, so there's only one thing to run.
 
-Other folders:
-- `CHRIS_ui_final/`: an alternate technician UI. The server doesn't use it.
-- `javascript/`: early class prototypes (`R_order.js`, `Customer.js`, …). Not used by the app.
+The front end is plain HTML, CSS and JavaScript modules, with no build step or framework:
+- `frontend/css/styles.css` is the single stylesheet (colors, spacing and components).
+- `frontend/js/` holds one small module per feature: `board.js`, `panel.js`, `new-repair.js`, `track.js`, plus shared `api.js` and `ui.js`.
+- The Terms of Service text lives in `frontend/pages/terms.txt`. Edit that file, not the HTML.
+
+`javascript/` contains early class prototypes (`R_order.js`, `Customer.js`, …). The app doesn't use them.
 
 ## Requirements
 
@@ -92,8 +96,9 @@ Open http://localhost:4380 and sign in with the technician password.
 ## Customer tracking links
 
 Creating a repair (`POST /repairs`) returns a `link` like
-`http://localhost:4380/track/<64-character token>`. Send it to the customer. The page shows status,
-public notes, parts and photos. Technician-only notes and customer contact details stay hidden.
+`http://localhost:4380/track/<64-character token>`. The link also appears in the repair's Overview tab, with a
+copy button. Send it to the customer. The page shows a progress tracker, notes marked "Visible to customer",
+parts and photos. Internal notes, the diagnosis and customer contact details stay hidden.
 
 Set `BASE_URL` in `.env` to the site's public address so the links work outside your machine.
 
